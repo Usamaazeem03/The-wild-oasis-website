@@ -1,6 +1,5 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
-import { createGuest, getGuest } from "./data-service";
 
 const authConfig = {
   providers: [
@@ -17,6 +16,9 @@ const authConfig = {
       if (!user.email) return false;
 
       try {
+        // Load database code only when OAuth sign-in runs. This keeps the
+        // NextAuth route importable during builds without database env vars.
+        const { createGuest, getGuest } = await import("./data-service");
         const existingGuest = await getGuest(user.email);
         if (!existingGuest) {
           await createGuest({
@@ -35,6 +37,7 @@ const authConfig = {
     async session({ session }) {
       if (!session.user?.email) return session;
 
+      const { getGuest } = await import("./data-service");
       const guest = await getGuest(session.user.email);
       // The guest row may not be available yet during an OAuth session refresh.
       session.user.guestId = guest?.id ?? null;
